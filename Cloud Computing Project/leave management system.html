@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Leave Management Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--primary:#2ecc71;--primary-dark:#27ae60;--bg:#f5f7fb;--card:#fff;--text:#1e293b;--muted:#64748b;--danger:#e74c3c;--warning:#f39c12;--radius:16px;--shadow:0 10px 30px rgba(0,0,0,0.08)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);display:flex}
+.sidebar{width:240px;height:100vh;background:linear-gradient(180deg,#0f172a,#1e293b);color:#fff;padding:30px 20px;position:fixed}
+.sidebar h2{font-family:'Syne';margin-bottom:30px}
+.nav a{display:block;padding:12px;border-radius:10px;color:#cbd5e1;text-decoration:none;margin-bottom:8px;cursor:pointer}
+.nav a.active,.nav a:hover{background:rgba(255,255,255,0.1);color:#fff}
+.main{margin-left:240px;padding:30px;flex:1}
+.section{display:none}
+.section.active{display:block}
+.card{background:var(--card);padding:25px;border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:20px}
+input,select,textarea{width:100%;padding:12px;margin-top:8px;border-radius:10px;border:1px solid #ddd}
+button{background:var(--primary);color:#fff;border:none;padding:12px;border-radius:10px;margin-top:10px;cursor:pointer}
+.error{color:var(--danger);font-size:12px;margin-top:5px}
+.badge{padding:5px 10px;border-radius:20px;font-size:12px}
+.pending{background:#fef3c7;color:#92400e}
+.approved{background:#d1fae5;color:#065f46}
+.rejected{background:#fee2e2;color:#991b1b}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{padding:10px;border-bottom:1px solid #eee;text-align:left}
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <h2>Dashboard</h2>
+  <div class="nav">
+    <a onclick="showSection('index')" class="active">Index</a>
+    <a onclick="showSection('apply')">Apply</a>
+    <a onclick="showSection('history')">History</a>
+    <a onclick="showSection('approval')">Approval</a>
+  </div>
+</div>
+
+<div class="main">
+
+<!-- INDEX -->
+<div id="index" class="section active">
+  <div class="card">
+    <h1>Welcome</h1>
+    <p>Use sidebar to manage leaves.</p>
+  </div>
+</div>
+
+<!-- APPLY -->
+<div id="apply" class="section">
+  <div class="card">
+    <h1>Apply Leave</h1>
+
+    <input id="empId" placeholder="Employee ID">
+    <div id="errId" class="error"></div>
+
+    <input id="empName" placeholder="Full Name">
+    <div id="errName" class="error"></div>
+
+    <select id="dept">
+      <option value="">Select Department</option>
+      <option>IT</option>
+      <option>HR</option>
+    </select>
+    <div id="errDept" class="error"></div>
+
+    <label>Leave Type:</label>
+    <input type="radio" name="leaveType" value="Casual"> Casual
+    <input type="radio" name="leaveType" value="Sick"> Sick
+    <div id="errType" class="error"></div>
+
+    <input type="date" id="fromDate">
+    <input type="date" id="toDate">
+    <div id="errDate" class="error"></div>
+
+    <textarea id="reason" placeholder="Reason"></textarea>
+    <div id="errReason" class="error"></div>
+
+    <button onclick="submitForm()">Submit</button>
+    <div id="successToast" style="display:none;color:green">Submitted!</div>
+  </div>
+</div>
+
+<!-- HISTORY -->
+<div id="history" class="section">
+  <div class="card">
+    <h1>History</h1>
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Name</th><th>Type</th><th>Status</th></tr>
+      </thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- APPROVAL -->
+<div id="approval" class="section">
+  <div class="card">
+    <h1>Approval</h1>
+    <div id="approvalList"></div>
+  </div>
+</div>
+
+</div>
+
+<script>
+let leaves=[];
+
+function showSection(id){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.nav a').forEach(a=>a.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+function submitForm(){
+  let valid=true;
+
+  const id=document.getElementById('empId').value;
+  const name=document.getElementById('empName').value;
+  const dept=document.getElementById('dept').value;
+  const type=document.querySelector('input[name="leaveType"]:checked');
+  const from=document.getElementById('fromDate').value;
+  const to=document.getElementById('toDate').value;
+  const reason=document.getElementById('reason').value;
+
+  document.querySelectorAll('.error').forEach(e=>e.textContent='');
+
+  if(!id){document.getElementById('errId').textContent='Required'; valid=false}
+  if(!name){document.getElementById('errName').textContent='Required'; valid=false}
+  if(!dept){document.getElementById('errDept').textContent='Required'; valid=false}
+  if(!type){document.getElementById('errType').textContent='Select type'; valid=false}
+  if(!from||!to||from>to){document.getElementById('errDate').textContent='Invalid dates'; valid=false}
+  if(!reason){document.getElementById('errReason').textContent='Required'; valid=false}
+
+  if(!valid) return;
+
+  const leave={id,name,type:type.value,status:'Pending'};
+  leaves.push(leave);
+  renderTable();
+  renderApproval();
+
+  document.getElementById('successToast').style.display='block';
+  setTimeout(()=>document.getElementById('successToast').style.display='none',2000);
+
+  document.getElementById('empId').value='';
+  document.getElementById('empName').value='';
+  document.getElementById('dept').value='';
+  document.getElementById('fromDate').value='';
+  document.getElementById('toDate').value='';
+  document.getElementById('reason').value='';
+  document.querySelectorAll('input[name="leaveType"]').forEach(r=>r.checked=false);
+}
+
+function renderTable(){
+  const body=document.getElementById('historyBody');
+  body.innerHTML='';
+  leaves.forEach(l=>{
+    body.innerHTML+=`<tr>
+      <td>${l.id}</td>
+      <td>${l.name}</td>
+      <td>${l.type}</td>
+      <td><span class="badge ${l.status.toLowerCase()}">${l.status}</span></td>
+    </tr>`;
+  });
+}
+
+function renderApproval(){
+  const list=document.getElementById('approvalList');
+  list.innerHTML='';
+  leaves.forEach((l,i)=>{
+    if(l.status==='Pending'){
+      list.innerHTML+=`<div class="card">
+        <p><b>${l.name}</b> (${l.id}) - ${l.type}</p>
+        <button onclick="approve(${i})">Approve</button>
+        <button onclick="reject(${i})">Reject</button>
+      </div>`;
+    }
+  });
+}
+
+function approve(i){
+  leaves[i].status='Approved';
+  renderTable();
+  renderApproval();
+}
+
+function reject(i){
+  leaves[i].status='Rejected';
+  renderTable();
+  renderApproval();
+}
+</script>
+
+</body>
+</html>
